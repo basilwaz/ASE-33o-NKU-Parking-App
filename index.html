@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NorsePark | Prototype 3</title>
+<style>
+:root{color-scheme:light;--ink:#172c26;--muted:#4e5e56;--pine:#173d31;--paper:#f6f7f1;--line:#d4ddd3;--gold:#efbf52;--white:#fff;--open:#1f6247;--busy:#724704;--full:#a33232;--stale:#4d5955}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:linear-gradient(145deg,#e6eee6,#f8f4e8);font-family:system-ui,-apple-system,sans-serif;line-height:1.45}
+button,select,a{font:inherit}
+button,select{min-height:44px}
+button,a{touch-action:manipulation}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #9a6300;outline-offset:3px}
+.shell{width:min(100%,470px);min-height:100svh;margin:auto;background:var(--paper);box-shadow:0 0 36px #183e3118}
+header{padding:17px 23px;background:var(--pine);color:#fff;border-bottom:4px solid var(--gold);display:flex;align-items:center;justify-content:space-between}
+.brand{font-size:22px;font-weight:780;letter-spacing:-.7px}
+header small{font-size:12px;color:#e8f2e9}
+main{padding:19px 22px 22px}
+h1{font-size:29px;line-height:1.12;letter-spacing:-.8px;margin:0 0 8px}
+h2{font-size:17px;margin:0 0 8px}
+p{margin:0 0 12px}
+.sub,.meta,.foot,legend small{color:var(--muted)}
+.sub{font-size:14px}
+.meta{font-size:13px;margin:0}
+.foot{font-size:12px;line-height:1.4;margin:12px 0 0}
+.notice{padding:8px 11px;background:#ffefc4;border-radius:7px;font-size:12px;margin:0 0 14px;color:#573b08}
+.controls{display:grid;grid-template-columns:1fr 1.2fr;gap:9px;margin-bottom:15px}
+.controls label{font-size:12px;font-weight:700;display:grid;gap:3px}
+select{width:100%;color:var(--ink);background:#fff;padding:0 6px;border:1px solid #aebfb0;border-radius:7px}
+.lots{display:grid;gap:7px;padding:0;margin:0;list-style:none}
+.lot{display:block;border:1px solid var(--line);border-radius:8px;background:#fff;width:100%;text-align:left;color:var(--ink);padding:9px 11px}
+.lot:hover{border-color:var(--pine);background:#f9fcf8}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:5px}
+.lot strong{font-size:15px}
+.status{font-size:12px;font-weight:760;line-height:1.25}
+.open{color:var(--open)}.busy{color:var(--busy)}.full{color:var(--full)}.stale{color:var(--stale)}
+.breadcrumb,.reset{border:0;background:none;color:var(--pine);padding:0;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.breadcrumb{margin:-9px 0 5px}
+.reset{margin-top:4px}
+.panel{border:1px solid var(--line);background:#fff;border-radius:8px;padding:11px 12px;margin:0 0 14px}
+.detail-status{font-size:19px;display:block;margin-bottom:3px}
+.actions{display:grid;gap:7px}
+.btn{display:block;text-align:center;padding:10px 12px;background:var(--pine);color:#fff;border:1px solid var(--pine);border-radius:7px;font-weight:700;text-decoration:none;width:100%}
+.btn:hover{background:#0e2c22}
+.btn.alt{background:#fff;color:var(--pine)}.btn.alt:hover{background:#edf4ed}
+fieldset{border:0;padding:0;margin:0 0 9px;min-width:0}
+legend{font-weight:730;margin-bottom:7px}
+.choice{position:relative;display:flex;gap:8px;align-items:center;border:1px solid #aebfb0;background:#fff;border-radius:7px;padding:8px 10px;margin-bottom:6px;cursor:pointer}
+.choice:last-child{margin-bottom:0}
+.choice:has(:checked){background:#e1eee3;border:2px solid var(--pine);padding:7px 9px}
+.choice input{accent-color:var(--pine);margin:0 2px 0 0;width:17px;height:17px;flex:none}
+.choice small{display:block;color:var(--muted);font-size:12px}
+#reportError{color:var(--full);font-size:13px;margin:7px 0 0}
+.confirm{text-align:center;padding-top:30px}
+.check{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 17px;color:white;background:var(--open);border-radius:100%;font-size:28px}
+.confirm .actions{margin-top:19px}
+@media(max-width:360px){main{padding-inline:15px}header{padding-inline:15px}.lot{padding-inline:7px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header><span class="brand">NorsePark</span><small>Prototype 3</small></header>
+<main id="main"></main>
+</div>
+<script>
+'use strict';
+
+const MINUTE = 60000;
+const MAX_REPORT_AGE = 10;
+const STORAGE_KEY = 'norsepark-prototype-3-reports';
+const startTime = Date.now();
+const defaultPermit = 'Student';
+const defaultDestination = 'Student Union';
+const statuses = {
+  open: { label: 'Open', note: 'Several spaces visible' },
+  busy: { label: 'Few spaces', note: 'Only a few spaces visible' },
+  full: { label: 'Full', note: 'No space found' },
+  stale: { label: 'No recent reports', note: 'Availability unconfirmed' }
+};
+
+const lots = [
+  { id: 'A', permit: 'Student', exampleStatus: 'full', age: 1, walk: [3, 8] },
+  { id: 'B', permit: 'Student', exampleStatus: 'open', age: 2, walk: [7, 4] },
+  { id: 'C', permit: 'Student', exampleStatus: 'open', age: 14, walk: [5, 7] },
+  { id: 'D', permit: 'Student', exampleStatus: 'busy', age: 3, walk: [4, 6] },
+  { id: 'V', permit: 'Visitor', exampleStatus: 'open', age: 3, walk: [6, 9] },
+  { id: 'F', permit: 'Faculty / staff', exampleStatus: 'busy', age: 4, walk: [4, 5] }
+];
+
+const main = document.querySelector('#main');
+const destinations = ['Student Union', 'Griffin Hall'];
+let permit = defaultPermit;
+let destination = defaultDestination;
+let reports = {};
+let activeScreen = { name: 'list' };
+
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  for (const lot of lots) {
+    const report = saved?.[lot.id];
+    if (report && ['open', 'busy', 'full'].includes(report.status)
+        && Number.isFinite(report.time) && report.time <= Date.now()) {
+      reports[lot.id] = report;
+    }
+  }
+} catch {
+  // The demo can keep reports in memory if local storage is unavailable.
+}
+
+function reportInfo(lot) {
+  const report = reports[lot.id] ?? {
+    status: lot.exampleStatus,
+    time: startTime - lot.age * MINUTE
+  };
+  const age = Math.max(0, Math.floor((Date.now() - report.time) / MINUTE));
+  return {
+    status: age >= MAX_REPORT_AGE ? 'stale' : report.status,
+    ageText: age === 0 ? 'just now' : age === 1 ? '1 minute ago' : age + ' minutes ago'
+  };
+}
+
+function nameOf(lot) {
+  return 'Demo Lot ' + lot.id;
+}
+
+function walkOf(lot) {
+  return lot.walk[destinations.indexOf(destination)] + ' min walk';
+}
+
+function statusLabel(status) {
+  return '<span class="status ' + status + '">' + statuses[status].label + '</span>';
+}
+
+function lotCard(lot, scope = '') {
+  const report = reportInfo(lot);
+  return `<button type="button" class="lot" data-detail="${lot.id}">${scope}
+    <span class="row"><strong>${nameOf(lot)}</strong>${statusLabel(report.status)}</span>
+    <span class="meta">${walkOf(lot)} · Reported ${report.ageText}</span>
+  </button>`;
+}
+
+function option(value, selected) {
+  return `<option${value === selected ? ' selected' : ''}>${value}</option>`;
+}
+
+function listScreen() {
+  return `<p class="notice">Sample data · Example lots, permits, and walking times</p>
+    <h1 tabindex="-1">Find a place to park</h1>
+    <p class="sub">Compare permitted lots before leaving or while parked.</p>
+    <div class="controls">
+      <label>My permit<select id="permit">${['Student','Visitor','Faculty / staff'].map(value => option(value,permit)).join('')}</select></label>
+      <label>Walking to<select id="destination">${destinations.map(value => option(value,destination)).join('')}</select></label>
+    </div>
+    <h2>Matching lots</h2>
+    <ul class="lots">${lots.filter(lot=>lot.permit===permit).map(lot=>'<li>'+lotCard(lot)+'</li>').join('')}</ul>
+    <p class="foot">Status is an estimate. Follow official NKU parking rules.</p>
+    <button type="button" class="reset" data-go="reset">Reset demo</button>`;
+}
+
+function detailScreen(lot) {
+  const report = reportInfo(lot);
+  const backup = lots.find(other => other.id !== lot.id && other.permit === lot.permit
+    && ['open','busy'].includes(reportInfo(other).status));
+  const statusText = report.status === 'stale'
+    ? 'A parking space may still be available. The last report is too old to use.'
+    : statuses[report.status].note + ' when reported. Availability may have changed.';
+  return `<button type="button" class="breadcrumb" data-go="list">‹ Back to lots</button>
+    <h1 tabindex="-1">${nameOf(lot)}</h1>
+    <p class="sub">${walkOf(lot)} to ${destination} · ${lot.permit} example permit</p>
+    <div class="panel">
+      <div class="detail-status">${statusLabel(report.status)}</div>
+      <p class="meta">Last report ${report.ageText}</p>
+      <p class="foot">${statusText}</p>
+    </div>
+    <h2>Other parking option</h2>
+    ${backup ? lotCard(backup) : '<p class="sub">No matching lot has a recent Open or Few spaces report.</p>'}
+    <div class="actions" style="margin-top:14px">
+      <button type="button" class="btn" data-go="report">Report this lot</button>
+      <button type="button" class="btn alt" data-go="directions">Directions preview</button>
+      <a class="btn alt" href="https://www.nku.edu/parking/index.html" target="_blank" rel="noopener">Official parking rules</a>
+    </div>
+    <p class="foot">Demo reports expire after 10 minutes. All lot details are examples.</p>`;
+}
+
+function reportScreen(lot) {
+  return `<button type="button" class="breadcrumb" data-detail="${lot.id}">‹ Back to lot details</button>
+    <h1 tabindex="-1">Report ${nameOf(lot)}</h1>
+    <p class="sub">Submit after you have stopped and parked.</p>
+    <form id="reportForm">
+      <fieldset><legend>What did you see?</legend>
+        ${['open','busy','full'].map(key=>`<label class="choice">
+          <input type="radio" name="status" value="${key}">
+          <span><strong>${statuses[key].label}</strong><small>${statuses[key].note}</small></span>
+        </label>`).join('')}
+      </fieldset>
+      <button type="submit" class="btn">Submit report</button>
+      <p id="reportError" role="alert" hidden>Choose a status before submitting.</p>
+    </form>
+    <p class="foot">Reports in this demo stay in this browser.</p>`;
+}
+
+function confirmationScreen(lot) {
+  return `<div class="confirm">
+    <div class="check" aria-hidden="true">✓</div>
+    <h1 tabindex="-1">Demo report saved</h1>
+    <p>${nameOf(lot)} is now marked <strong>${statuses[reports[lot.id].status].label}</strong>.</p>
+    <p class="sub">Reported just now. This update stays in this browser.</p>
+    <div class="actions"><button type="button" class="btn" data-go="list">Back to lots</button></div>
+  </div>`;
+}
+
+function directionsScreen(lot) {
+  return `<button type="button" class="breadcrumb" data-detail="${lot.id}">‹ Back to lot details</button>
+    <h1 tabindex="-1">Directions preview</h1>
+    <p class="sub">${nameOf(lot)} · ${walkOf(lot)} to ${destination}</p>
+    <p class="notice">The demo lot is fictional. Use the official campus map to plan a real trip.</p>
+    <a class="btn" href="https://map.nku.edu/" rel="noopener" target="_blank">Open NKU campus map</a>`;
+}
+
+function render(name, lot, focus = true) {
+  activeScreen = {name,lot};
+  const screens = {
+    list: listScreen,
+    detail: detailScreen,
+    report: reportScreen,
+    confirmation: confirmationScreen,
+    directions: directionsScreen
+  };
+  main.innerHTML = screens[name](lot);
+  if (focus) {
+    window.scrollTo(0,0);
+    main.querySelector('h1').focus({preventScroll:true});
+  }
+}
+
+main.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.detail) {
+    render('detail',lots.find(lot=>lot.id===button.dataset.detail));
+    return;
+  }
+  const nextScreen = button.dataset.go;
+  if (!nextScreen) return;
+  if (nextScreen === 'reset') {
+    reports = {};
+    permit = defaultPermit;
+    destination = defaultDestination;
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+    render('list');
+    return;
+  }
+  render(nextScreen,activeScreen.lot);
+});
+
+main.addEventListener('change', event => {
+  const {id,value} = event.target;
+  if (id === 'permit' || id === 'destination') {
+    if (id === 'permit') permit = value;
+    else destination = value;
+    render('list',undefined,false);
+    document.getElementById(id).focus();
+  } else if (event.target.name === 'status') {
+    document.getElementById('reportError').hidden = true;
+  }
+});
+
+main.addEventListener('submit', event => {
+  if (event.target.id !== 'reportForm') return;
+  event.preventDefault();
+  const status = new FormData(event.target).get('status');
+  if (!['open','busy','full'].includes(status)) {
+    document.getElementById('reportError').hidden = false;
+    event.target.querySelector('input').focus();
+    return;
+  }
+  const lot = activeScreen.lot;
+  reports[lot.id] = {status,time:Date.now()};
+  try { localStorage.setItem(STORAGE_KEY,JSON.stringify(reports)); } catch {}
+  render('confirmation',lot);
+});
+
+// Refresh age labels without interrupting an open selection or a report in progress.
+setInterval(() => {
+  if (!['list','detail'].includes(activeScreen.name)) return;
+  const focused = document.activeElement;
+  if (focused.matches('select')) return;
+  const nextView = activeScreen.name === 'list'
+    ? listScreen()
+    : detailScreen(activeScreen.lot);
+  const staging = document.createElement('div');
+  staging.innerHTML = nextView;
+  if (staging.innerHTML === main.innerHTML) return;
+  const hadFocus = main.contains(focused);
+  const scrollPosition = window.scrollY;
+  main.replaceChildren(...staging.childNodes);
+  if (hadFocus) {
+    const equivalent = [...main.querySelectorAll('button, a')].find(control =>
+      control.outerHTML === focused.outerHTML
+      || (focused.dataset.detail && control.dataset.detail === focused.dataset.detail)
+    );
+    (equivalent ?? main.querySelector('h1')).focus({preventScroll:true});
+  }
+  window.scrollTo(0,scrollPosition);
+}, 15000);
+
+render('list',undefined,false);
+</script>
+</body>
+</html>
